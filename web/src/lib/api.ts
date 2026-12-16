@@ -6,6 +6,14 @@ export class ApiError extends Error {
 
 /** Call the API: `await api<Thing[]>('/things')`, `await api('/things', { method: 'POST', body: thing })`. */
 export async function api<T>(path: string, options: { method?: string; body?: unknown } = {}): Promise<T> {
+  return (await apiWithHeaders<T>(path, options)).data
+}
+
+/** Why: a few answers carry extra facts in headers (such as the chat a message was saved in). */
+export async function apiWithHeaders<T>(
+  path: string,
+  options: { method?: string; body?: unknown } = {},
+): Promise<{ data: T; headers: Headers }> {
   const response = await fetch(`/api${path}`, {
     method: options.method ?? 'GET',
     headers: options.body === undefined ? undefined : { 'Content-Type': 'application/json' },
@@ -20,5 +28,5 @@ export async function api<T>(path: string, options: { method?: string; body?: un
       typeof field === 'string' ? field : undefined,
     )
   }
-  return data as T
+  return { data: data as T, headers: response.headers }
 }

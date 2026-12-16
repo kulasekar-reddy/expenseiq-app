@@ -1,7 +1,12 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { ChatEntryCard, type ProposedEntry } from '@/components/ChatEntryCard'
 import { Button, Card, EmptyState, ErrorMessage, Field, PageHeader } from '@/components/ui'
-import { api, ApiError } from '@/lib/api'
+import { PastChats, type ChatSummary } from '@/components/PastChats'
+import { api, apiWithHeaders, ApiError } from '@/lib/api'
+
+interface SavedChat {
+  messages: { role: 'person' | 'chat'; text: string }[]
+}
 
 interface ChatAnswer {
   reply?: string
@@ -28,9 +33,43 @@ export function ChatPage() {
     setNextId((current) => current + added.length)
   }
 
+  const [chatId, setChatId] = useState<string | undefined>()
+  const [pastChats, setPastChats] = useState<ChatSummary[]>([])
+
+  function loadPastChats() {
+    api<ChatSummary[]>('/chat/chats').then(setPastChats, () => setPastChats([]))
+  }
+
   useEffect(() => {
     api<string[]>('/chat/suggestions').then(setSuggestions, () => setSuggestions([]))
+    loadPastChats()
   }, [])
+
+  async function openChat(id: string) {
+    setError('')
+    try {
+      const saved = await api<SavedChat>(`/chat/chats/${id}`)
+      setItems(saved.messages.map((row, index): ChatItem => ({ kind: row.role === 'person' ? 'person' : 'reply', text: row.text, id: index + 1 })))
+      setNextId(saved.messages.length + 1)
+      setChatId(id)
+    } catch (failure) {
+      setError(failure instanceof ApiError ? failure.message : 'Something went wrong. Try again.')
+    }
+  }
+
+  async function deleteChat(id: string) {
+    setError('')
+    try {
+      await api(`/chat/chats/${id}`, { method: 'DELETE' })
+      setPastChats((current) => current.filter((chat) => chat.id !== id))
+      if (id === chatId) {
+        setChatId(undefined)
+        setItems([])
+      }
+    } catch (failure) {
+      setError(failure instanceof ApiError ? failure.message : 'Something went wrong. Try again.')
+    }
+  }
 
   function submit(event: FormEvent) {
     event.preventDefault()
@@ -44,7 +83,12 @@ export function ChatPage() {
     setMessage('')
     setThinking(true)
     try {
-      const answer = await api<ChatAnswer>('/chat/interpret', { method: 'POST', body: { message: text } })
+      const { data: answer, headers } = await apiWithHeaders<ChatAnswer>('/chat/interpret', {
+        method: 'POST',
+        body: chatId ? { message: text, chatId } : { message: text },
+      })
+      setChatId(headers.get('X-Chat-Id') ?? chatId)
+      loadPastChats()
       const reply: NewChatItem = answer.entry
         ? { kind: 'entry', entry: answer.entry }
         : { kind: 'reply', text: answer.reply ?? 'How much was it?' }
@@ -88,6 +132,7 @@ export function ChatPage() {
             onChange={(event) => setMessage(event.target.value)} />
           <Button type="submit" className="w-full sm:w-auto" disabled={thinking || !message.trim()}>Send</Button>
         </form>
+        <PastChats chats={pastChats} onOpen={(id) => void openChat(id)} onDelete={(id) => void deleteChat(id)} />
       </div>
     </>
   )

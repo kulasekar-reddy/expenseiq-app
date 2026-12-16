@@ -11,6 +11,7 @@ export const AMOUNT_QUESTION = 'How much was it?'
 export const AI_UNAVAILABLE_MESSAGE = 'The AI is unavailable right now. You can still add transactions by hand.'
 const FALLBACK_CATEGORY = 'Others'
 const NOTE_MAX_LENGTH = 200
+const AI_TIMEOUT_MS = 5_000
 const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions'
 
 export interface ProposedEntry {
@@ -74,6 +75,7 @@ async function askAi(message: string, categories: CategoryView[]): Promise<Inter
   if (!apiKey) throw new Unavailable('no AI key is set')
   const answer = await call('POST', GROQ_URL, {
     headers: { Authorization: `Bearer ${apiKey}` },
+    timeoutMs: AI_TIMEOUT_MS,
     body: {
       model: setting('AI_MODEL'),
       temperature: 0,
