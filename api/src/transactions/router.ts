@@ -5,7 +5,7 @@ import { z } from 'zod'
 import type { Session } from '../auth/service.ts'
 import { HttpError } from '../errors.ts'
 import { TRANSACTION_TYPES } from './model.ts'
-import { createTransaction, listTransactions } from './service.ts'
+import { createTransaction, deleteTransaction, listTransactions, updateTransaction } from './service.ts'
 
 // The amount may arrive as rupees text or a number; the service checks it exactly as text.
 const amountRule = z
@@ -21,11 +21,18 @@ const createBody = z.object({
 })
 
 /** Why: the page shows the first sentence as it is, so every bad body becomes a 400 naming the field. */
-function parseBody(body: unknown): z.infer<typeof createBody> {
-  const parsed = createBody.safeParse(body ?? {})
+function parseWith<T>(schema: z.ZodType<T>, body: unknown): T {
+  const parsed = schema.safeParse(body ?? {})
   if (parsed.success) return parsed.data
   const issue = parsed.error.issues[0]
   throw new HttpError(400, issue?.message ?? 'Check the details.', String(issue?.path[0] ?? ''))
+}
+
+// An edit may send any of the fields; the service merges them with the stored ones.
+const updateBody = createBody.partial().extend({ note: createBody.shape.note.unwrap().optional() })
+
+function parseBody(body: unknown): z.infer<typeof createBody> {
+  return parseWith(createBody, body)
 }
 
 function ownerIdOf(response: Response): string {
@@ -54,4 +61,14 @@ transactionsRouter.get('/', async (request, response) => {
 transactionsRouter.post('/', async (request, response) => {
   const input = parseBody(request.body)
   response.status(201).json(await createTransaction(ownerIdOf(response), input))
+})
+
+transactionsRouter.patch('/:id', async (request, response) => {
+  const changes = parseWith(updateBody, request.body)
+  response.json(await updateTransaction(ownerIdOf(response), String(request.params.id), changes))
+})
+
+transactionsRouter.delete('/:id', async (request, response) => {
+  await deleteTransaction(ownerIdOf(response), String(request.params.id))
+  response.status(204).end()
 })

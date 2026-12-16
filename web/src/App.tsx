@@ -3,6 +3,7 @@ import { Layout } from './components/Layout'
 import { RequireSession } from './components/RequireSession'
 import { SessionProvider } from './lib/session'
 import { AddTransactionPage } from './pages/AddTransactionPage'
+import { EditTransactionPage } from './pages/EditTransactionPage'
 import { CategoriesPage } from './pages/CategoriesPage'
 import { TransactionsPage } from './pages/TransactionsPage'
 import { HomePage } from './pages/HomePage'
@@ -18,6 +19,7 @@ export function App() {
             <Route index element={<HomePage />} />
             <Route path="transactions" element={<TransactionsPage />} />
             <Route path="transactions/new" element={<AddTransactionPage />} />
+            <Route path="transactions/:id/edit" element={<EditTransactionPage />} />
             <Route path="categories" element={<CategoriesPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Route>
