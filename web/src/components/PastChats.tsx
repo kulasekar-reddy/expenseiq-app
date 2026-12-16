@@ -7,13 +7,15 @@ export interface ChatSummary {
 
 /** The list of past chats under the chat box, each with Open and Delete (R39). */
 export function PastChats({ chats, onOpen, onDelete }: {
-  chats: ChatSummary[]
+  chats: ChatSummary[] | undefined
   onOpen: (id: string) => void
   onDelete: (id: string) => void
 }) {
   return (
     <Card title="Past chats">
-      {chats.length === 0 ? (
+      {chats === undefined ? (
+        <p role="status" className="text-sm text-muted">Loading…</p>
+      ) : chats.length === 0 ? (
         <p className="text-sm text-muted">No past chats yet. Try a suggested question.</p>
       ) : (
         <ul className="space-y-2">

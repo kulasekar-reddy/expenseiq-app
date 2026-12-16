@@ -113,7 +113,7 @@ function Summary({ summary }: { summary: HomeSummary }) {
       <Card title="Spending by category"><SpendingChart categories={summary.categories} /></Card>
       <Card title="Latest transactions">
         <RecentList rows={summary.recent} />
-        <Link to="/transactions" className="mt-3 inline-block text-sm font-medium text-primary underline">
+        <Link to="/transactions" aria-label="See the full list" className="mt-3 inline-block text-sm font-medium text-primary underline">
           See all transactions
         </Link>
       </Card>

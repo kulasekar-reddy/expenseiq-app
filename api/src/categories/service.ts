@@ -90,7 +90,7 @@ export async function listCategories(ownerId: string): Promise<CategoryView[]> {
   const rows = await Category.find({ ownerId: { $in: [null, ownerId] } }).lean()
   const order = (row: CategoryRow): number => READY_MADE.findIndex((item) => item.name === row.name)
   const builtIn = rows.filter((row) => row.isBuiltIn).sort((a, b) => order(a) - order(b))
-  const own = rows.filter((row) => !row.isBuiltIn).sort((a, b) => a.name.localeCompare(b.name))
+  const own = rows.filter((row) => !row.isBuiltIn).sort((a, b) => String(a._id).localeCompare(String(b._id)))
   return [...builtIn, ...own].map(toView)
 }
 

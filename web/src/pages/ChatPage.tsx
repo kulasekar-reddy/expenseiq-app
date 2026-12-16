@@ -34,7 +34,7 @@ export function ChatPage() {
   }
 
   const [chatId, setChatId] = useState<string | undefined>()
-  const [pastChats, setPastChats] = useState<ChatSummary[]>([])
+  const [pastChats, setPastChats] = useState<ChatSummary[] | undefined>(undefined)
 
   function loadPastChats() {
     api<ChatSummary[]>('/chat/chats').then(setPastChats, () => setPastChats([]))
@@ -61,7 +61,7 @@ export function ChatPage() {
     setError('')
     try {
       await api(`/chat/chats/${id}`, { method: 'DELETE' })
-      setPastChats((current) => current.filter((chat) => chat.id !== id))
+      setPastChats((current) => (current ?? []).filter((chat) => chat.id !== id))
       if (id === chatId) {
         setChatId(undefined)
         setItems([])
