@@ -178,6 +178,12 @@ export async function categoriesById(ownerId: string, ids: string[]): Promise<Ma
   return new Map(all.filter((item) => ids.includes(item.id)).map((item) => [item.id, item]))
 }
 
+/** Why: "Clear all data" removes the person's own categories but must keep the ready-made ones. */
+export async function deleteOwnCategories(ownerId: string): Promise<void> {
+  await Category.deleteMany({ ownerId, isBuiltIn: false })
+  await forgetTotals(ownerId)
+}
+
 /** Why: the box and the delete both need the same rule that only the person's own categories can go. */
 async function findDeletable(ownerId: string, id: string): Promise<CategoryRow> {
   const current = await findVisible(ownerId, id)

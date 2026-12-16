@@ -12,6 +12,8 @@ const transactionSchema = new mongoose.Schema({
   date: { type: String, required: true, match: /^\d{4}-\d{2}-\d{2}$/ },
   note: { type: String, default: '', maxlength: 200 },
   createdAt: { type: Number, required: true },
+  // Demo rows are tagged so loading the sample data again replaces them instead of adding more.
+  isSample: { type: Boolean, default: false },
 })
 
 transactionSchema.index({ ownerId: 1, date: -1, createdAt: -1 })

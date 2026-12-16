@@ -9,6 +9,7 @@ const links = [
   { to: '/insights', label: 'Insights' },
   { to: '/chat', label: 'Chat' },
   { to: '/categories', label: 'Categories' },
+  { to: '/settings', label: 'Settings' },
 ]
 
 export function Layout() {

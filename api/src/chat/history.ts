@@ -58,6 +58,11 @@ export async function deleteChat(ownerId: string, id: string): Promise<void> {
   await Chat.deleteOne({ _id: id, ownerId })
 }
 
+/** Why: "Clear all data" removes every past chat of the person in one step. */
+export async function deleteAllChats(ownerId: string): Promise<void> {
+  await Chat.deleteMany({ ownerId })
+}
+
 /** Add one question and its answer to a chat, starting a new chat (titled from the question) when no id is given. */
 export async function recordExchange(ownerId: string, chatId: string | undefined, question: string, answer: ChatAnswer): Promise<string> {
   const messages: ChatMessage[] = [

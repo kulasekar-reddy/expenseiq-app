@@ -6,6 +6,7 @@ import { AddTransactionPage } from './pages/AddTransactionPage'
 import { EditTransactionPage } from './pages/EditTransactionPage'
 import { ChatPage } from './pages/ChatPage'
 import { CategoriesPage } from './pages/CategoriesPage'
+import { SettingsPage } from './pages/SettingsPage'
 import { TransactionsPage } from './pages/TransactionsPage'
 import { HomePage } from './pages/HomePage'
 import { InsightsPage } from './pages/InsightsPage'
@@ -25,7 +26,8 @@ export function App() {
             <Route path="insights" element={<InsightsPage />} />
             <Route path="chat" element={<ChatPage />} />
             <Route path="categories" element={<CategoriesPage />} />
-            <Route path="*" element={<Navigate to="/" replace />} />
+            <Route path="settings" element={<SettingsPage />} />
+            <Route path="*"element={<Navigate to="/" replace />} />
           </Route>
         </Route>
       </Routes>

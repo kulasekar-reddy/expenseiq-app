@@ -158,6 +158,28 @@ export async function moveToCategory(ownerId: string, fromCategoryId: string, to
   return result.modifiedCount
 }
 
+export interface SampleRow {
+  type: TransactionType
+  amountPaise: number
+  categoryId: string
+  date: string
+  note: string
+}
+
+/** Why: loading the demo twice must leave the same totals, so earlier sample rows go before the new ones come in. */
+export async function replaceSampleTransactions(ownerId: string, rows: SampleRow[]): Promise<void> {
+  await Transaction.deleteMany({ ownerId, isSample: true })
+  const createdAt = now().getTime()
+  await Transaction.insertMany(rows.map((row) => ({ ...row, ownerId, createdAt, isSample: true })))
+  await forget(`totals:${ownerId}`)
+}
+
+/** Why: "Clear all data" must leave the person with no transactions at all, sample or their own. */
+export async function deleteAllTransactions(ownerId: string): Promise<void> {
+  await Transaction.deleteMany({ ownerId })
+  await forget(`totals:${ownerId}`)
+}
+
 export interface TransactionFilter {
   search?: string
   type?: TransactionType
