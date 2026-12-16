@@ -5,7 +5,7 @@ import { z } from 'zod'
 import type { Session } from '../auth/service.ts'
 import { HttpError } from '../errors.ts'
 import { ICON_KEYS } from './icons.ts'
-import { createCategory, deleteCategory, listCategories, updateCategory } from './service.ts'
+import { categoryImpact, createCategory, deleteCategory, listCategories, updateCategory } from './service.ts'
 
 const nameRule = z
   .string('Enter a name.')
@@ -54,6 +54,10 @@ categoriesRouter.patch('/:id', async (request, response) => {
   response.json(await updateCategory(ownerIdOf(response), String(request.params.id), changes))
 })
 
+categoriesRouter.get('/:id/impact', async (request, response) => {
+  response.json(await categoryImpact(ownerIdOf(response), String(request.params.id)))
+})
+
 categoriesRouter.delete('/:id', async (request, response) => {
-  await deleteCategory(ownerIdOf(response), String(request.params.id))
+  response.json(await deleteCategory(ownerIdOf(response), String(request.params.id)))
 })

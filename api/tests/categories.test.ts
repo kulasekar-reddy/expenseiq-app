@@ -170,10 +170,58 @@ describe('editing', () => {
     expect(response.status).toBe(404)
   })
 
-  test('deleting an own category is not available yet', async () => {
+})
+
+async function addPetTransactions(cookie: string, categoryId: string, count: number): Promise<void> {
+  for (let index = 0; index < count; index += 1) {
+    const response = await request(app).post('/api/transactions').set('Cookie', cookie)
+      .send({ type: 'expense', amount: '10', category: categoryId, date: '2020-01-01', note: `n${index}` })
+    expect(response.status).toBe(201)
+  }
+}
+
+describe('deleting', () => {
+  test('impact counts the transactions that will move (12 for Pets, 0 when empty)', async () => {
+    const cookie = await signIn()
+    const created = (await add(cookie, pets)).body as Item
+    const impact = () => request(app).get(`/api/categories/${created.id}/impact`).set('Cookie', cookie)
+    expect((await impact()).body).toEqual({ transactionCount: 0 })
+    await addPetTransactions(cookie, created.id, 12)
+    expect((await impact()).body).toEqual({ transactionCount: 12 })
+  })
+
+  test('removes the category and moves its 12 transactions to Others', async () => {
+    const cookie = await signIn()
+    const created = (await add(cookie, pets)).body as Item
+    await addPetTransactions(cookie, created.id, 12)
+    const response = await request(app).delete(`/api/categories/${created.id}`).set('Cookie', cookie)
+    expect(response.status).toBe(200)
+    expect(response.body).toEqual({ movedCount: 12 })
+    const items = await list(cookie)
+    expect(items.some((item) => item.name === 'Pets')).toBe(false)
+    const rows = (await request(app).get('/api/transactions').set('Cookie', cookie)).body as Array<{ category: string }>
+    expect(rows).toHaveLength(12)
+    expect(rows.every((row) => row.category === 'Others')).toBe(true)
+  })
+
+  test('a category with no transactions is deleted and moves 0', async () => {
     const cookie = await signIn()
     const created = (await add(cookie, pets)).body as Item
     const response = await request(app).delete(`/api/categories/${created.id}`).set('Cookie', cookie)
-    expect(response.status).toBe(501)
+    expect(response.body).toEqual({ movedCount: 0 })
+    expect((await list(cookie)).some((item) => item.name === 'Pets')).toBe(false)
+  })
+
+  test('a ready-made category is refused with 403 for impact and delete, and nothing changes', async () => {
+    const cookie = await signIn()
+    const food = (await list(cookie)).find((item) => item.name === 'Food & Dining')
+    expect((await request(app).get(`/api/categories/${food?.id}/impact`).set('Cookie', cookie)).status).toBe(403)
+    expect((await request(app).delete(`/api/categories/${food?.id}`).set('Cookie', cookie)).status).toBe(403)
+    expect((await list(cookie)).some((item) => item.name === 'Food & Dining')).toBe(true)
+  })
+
+  test('an unknown id gives 404', async () => {
+    const response = await request(app).delete('/api/categories/not-an-id').set('Cookie', await signIn())
+    expect(response.status).toBe(404)
   })
 })

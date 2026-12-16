@@ -146,6 +146,18 @@ export async function deleteTransaction(ownerId: string, id: string): Promise<vo
   await forget(`totals:${ownerId}`)
 }
 
+/** Why: the categories module needs a count before deleting a category, but must not read this module's data. */
+export async function countInCategory(ownerId: string, categoryId: string): Promise<number> {
+  return Transaction.countDocuments({ ownerId, categoryId })
+}
+
+/** Why: deleting a category must keep its transactions, so they are re-filed under another category first. */
+export async function moveToCategory(ownerId: string, fromCategoryId: string, toCategoryId: string): Promise<number> {
+  const result = await Transaction.updateMany({ ownerId, categoryId: fromCategoryId }, { categoryId: toCategoryId })
+  await forget(`totals:${ownerId}`)
+  return result.modifiedCount
+}
+
 export interface TransactionFilter {
   search?: string
   type?: TransactionType

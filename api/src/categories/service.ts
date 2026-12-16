@@ -2,6 +2,7 @@
 import mongoose from 'mongoose'
 import { forget } from '../cache.ts'
 import { HttpError } from '../errors.ts'
+import { countInCategory, moveToCategory } from '../transactions/service.ts'
 import { Category, type CategoryType } from './model.ts'
 
 export interface CategoryView {
@@ -177,9 +178,29 @@ export async function categoriesById(ownerId: string, ids: string[]): Promise<Ma
   return new Map(all.filter((item) => ids.includes(item.id)).map((item) => [item.id, item]))
 }
 
-/** Deleting needs transactions to move to Others, which comes with the transactions story. */
-export async function deleteCategory(ownerId: string, id: string): Promise<never> {
+/** Why: the box and the delete both need the same rule that only the person's own categories can go. */
+async function findDeletable(ownerId: string, id: string): Promise<CategoryRow> {
   const current = await findVisible(ownerId, id)
   if (current.isBuiltIn) throw new HttpError(403, READY_MADE_MESSAGE)
-  throw new HttpError(501, 'Deleting your own categories is not available yet.')
+  return current
+}
+
+/** Why: the person must be told how many transactions will move to Others before they confirm. */
+export async function categoryImpact(ownerId: string, id: string): Promise<{ transactionCount: number }> {
+  const current = await findDeletable(ownerId, id)
+  return { transactionCount: await countInCategory(ownerId, String(current._id)) }
+}
+
+/**
+ * Why: transactions must never be lost, so they move to Others first; if this stops halfway the
+ * category still exists and a retry finishes the job.
+ */
+export async function deleteCategory(ownerId: string, id: string): Promise<{ movedCount: number }> {
+  const current = await findDeletable(ownerId, id)
+  const others = await Category.findOne({ isBuiltIn: true, nameKey: 'others' }).lean()
+  if (!others) throw new HttpError(500, 'Something went wrong. Try again.')
+  const movedCount = await moveToCategory(ownerId, String(current._id), String(others._id))
+  await Category.deleteOne({ _id: id, ownerId })
+  await forgetTotals(ownerId)
+  return { movedCount }
 }
