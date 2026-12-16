@@ -2,7 +2,7 @@
 // from REDIS_URL. Every key starts with PREFIX, so the app never touches anyone else's keys.
 import { createClient } from 'redis'
 
-export const PREFIX = 'expenseiq:'
+export const PREFIX = 'expenseiq-poc:'
 let client: ReturnType<typeof createClient> | undefined
 
 export async function connectCache(): Promise<void> {
@@ -18,7 +18,12 @@ export async function closeCache(): Promise<void> {
   client = undefined
 }
 
-function redis(): ReturnType<typeof createClient> {
+/** Lets a feature say "Redis isn't running" at once, instead of waiting on a command that queues. */
+export function cacheIsReady(): boolean {
+  return client?.isReady === true
+}
+
+function redis():ReturnType<typeof createClient> {
   if (!client) throw new Error('Redis is not connected yet')
   return client
 }

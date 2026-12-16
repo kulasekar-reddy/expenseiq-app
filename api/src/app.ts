@@ -1,23 +1,39 @@
 // The API. Each feature is its own folder under src/ with a `router`, added below.
 import express, { type Express, type NextFunction, type Request, type Response } from 'express'
 import { ZodError } from 'zod'
+import { authRouter, requireSession } from './auth/router.ts'
+import { categoriesRouter } from './categories/router.ts'
+import { chatRouter } from './chat/router.ts'
+import { demoRouter } from './demo/router.ts'
 import { HttpError } from './errors.ts'
+import { insightsRouter } from './insights/router.ts'
+import { logRequests } from './requestLog.ts'
+import { transactionsRouter } from './transactions/router.ts'
 
 export async function createApp(): Promise<Express> {
   const app = express()
   app.disable('x-powered-by')
+  app.use(logRequests)
   app.use(express.json({ limit: '1mb' }))
 
   app.get('/api/health', (_request, response) => {
     response.json({ status: 'ok' })
   })
 
-  // Feature routers go here: app.use('/api/things', thingsRouter)
+  app.use('/api/auth', authRouter)
 
   if (process.env.TEST_MODE === '1') {
     const { testRouter } = await import('./testmode.ts')
     app.use('/api/test', testRouter)
   }
+
+  // Feature routers go here, always behind the session guard (R5):
+  //   app.use('/api/things', requireSession, thingsRouter)
+  app.use('/api/categories', requireSession, categoriesRouter)
+  app.use('/api/transactions', requireSession, transactionsRouter)
+  app.use('/api/insights', requireSession, insightsRouter)
+  app.use('/api/chat', requireSession, chatRouter)
+  app.use('/api/demo', requireSession, demoRouter)
 
   app.use('/api', () => {
     throw new HttpError(404, 'Not found')
@@ -25,7 +41,8 @@ export async function createApp(): Promise<Express> {
   app.use((error: unknown, _request: Request, response: Response, _next: NextFunction) => {
     const { status, detail } = explain(error)
     if (status === 500) console.error(error)
-    response.status(status).json({ detail })
+    const field = error instanceof HttpError ? error.field : undefined
+    response.status(status).json(field ? { detail, field } : { detail })
   })
   return app
 }

@@ -1,17 +1,21 @@
-/* The design tokens. Idea2Ship rewrites this file from the approved design; components use only
-   these names (bg-primary, text-muted, rounded-card ...), never raw colours. */
+/* The design tokens from the approved design (docs/design/tokens.yaml). Written by Idea2Ship:
+   change the design there, not here. Components use only these names, never raw colours. */
 @theme {
-  --color-background: #f7f8fa;
-  --color-surface: #ffffff;
-  --color-text: #17202e;
-  --color-muted: #5b6676;
-  --color-border: #dde2e9;
-  --color-primary: #1f5fbf;
-  --color-on-primary: #ffffff;
-  --color-success: #1b7a43;
-  --color-warning: #8a5a00;
-  --color-danger: #b3261e;
-  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --color-background: #F6F7F9;
+  --color-surface: #FFFFFF;
+  --color-text: #1A2327;
+  --color-muted: #556168;
+  --color-border: #C9D0D6;
+  --color-primary: #1F7A6B;
+  --color-on-primary: #FFFFFF;
+  --color-success: #1B7A3E;
+  --color-warning: #8A5A00;
+  --color-danger: #B3261E;
+  --color-accent: #EEA62B;
+  --font-sans: 'DM Sans', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+  --font-heading: 'Space Grotesk', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+  --text-base: 1rem;
+  --spacing: 0.25rem;
   --radius-control: 0.5rem;
   --radius-card: 0.75rem;
 }

@@ -43,7 +43,7 @@ export function setting(name: string): string {
 export async function call(
   method: string,
   url: string,
-  options: { body?: unknown; headers?: Record<string, string> } = {},
+  options: { body?: unknown; headers?: Record<string, string>; timeoutMs?: number } = {},
 ): Promise<unknown> {
   const { protocol, hostname } = new URL(url)
   if (protocol !== 'https:' || !needs.hosts.some((h) => h.host === hostname)) {
@@ -59,7 +59,7 @@ export async function call(
       method,
       headers: { 'Content-Type': 'application/json', 'User-Agent': 'app/1.0', ...options.headers },
       body: options.body === undefined ? undefined : JSON.stringify(options.body),
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+      signal: AbortSignal.timeout(options.timeoutMs ?? TIMEOUT_MS),
     })
     if (!response.ok) throw new Unavailable(`${hostname} answered with error ${response.status}`)
     text = await response.text()

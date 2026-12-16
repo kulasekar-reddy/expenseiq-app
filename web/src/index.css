@@ -11,7 +11,15 @@ h3 {
   font-family: var(--font-heading, var(--font-sans));
 }
 
-:focus-visible {
-  outline: 2px solid var(--color-primary);
+/* Fields get the outline on any focus too: a date field focuses its inner parts, which not every
+   browser reports as keyboard focus. */
+:focus-visible,
+input:focus,
+input:focus-within,
+select:focus,
+textarea:focus,
+a:focus-visible,
+button:focus-visible {
+  outline: 2px solid var(--color-primary, #1f7a6b);
   outline-offset: 2px;
 }
