@@ -1,4 +1,4 @@
-import { expect, test } from '../support'
+import { day, expect, test } from '../support'
 import type { APIRequestContext, Page } from '@playwright/test'
 
 interface CategoryRow {
