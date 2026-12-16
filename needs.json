@@ -13,7 +13,26 @@
       "label": "Database name",
       "why": "The only database this app uses",
       "default": "expenseiq"
+    },
+    {
+      "name": "GROQ_API_KEY",
+      "label": "Groq API key",
+      "why": "Lets chat read a sentence such as \"I spent 500 on lunch\". Without it chat says it is unavailable, and you can still add entries by hand.",
+      "secret": true,
+      "required": false,
+      "get": "https://console.groq.com/keys"
+    },
+    {
+      "name": "AI_MODEL",
+      "label": "AI model",
+      "why": "The Groq model chat uses to read your sentence",
+      "default": "llama-3.3-70b-versatile"
     }
   ],
-  "hosts": []
+  "hosts": [
+    {
+      "host": "api.groq.com",
+      "why": "Reads the sentence you type in chat"
+    }
+  ]
 }

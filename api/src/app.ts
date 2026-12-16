@@ -3,6 +3,7 @@ import express, { type Express, type NextFunction, type Request, type Response }
 import { ZodError } from 'zod'
 import { authRouter, requireSession } from './auth/router.ts'
 import { categoriesRouter } from './categories/router.ts'
+import { chatRouter } from './chat/router.ts'
 import { HttpError } from './errors.ts'
 import { insightsRouter } from './insights/router.ts'
 import { transactionsRouter } from './transactions/router.ts'
@@ -28,6 +29,7 @@ export async function createApp(): Promise<Express> {
   app.use('/api/categories', requireSession, categoriesRouter)
   app.use('/api/transactions', requireSession, transactionsRouter)
   app.use('/api/insights', requireSession, insightsRouter)
+  app.use('/api/chat', requireSession, chatRouter)
 
   app.use('/api', () => {
     throw new HttpError(404, 'Not found')

@@ -5,7 +5,7 @@ import { api, ApiError } from '@/lib/api'
 
 export type TransactionType = 'expense' | 'income'
 
-interface Category {
+export interface Category {
   id: string
   name: string
   type: TransactionType | 'both'
@@ -19,15 +19,15 @@ export interface TransactionDraft {
   note: string
 }
 
-type FieldErrors = Partial<Record<keyof TransactionDraft, string>>
+export type FieldErrors = Partial<Record<keyof TransactionDraft, string>>
 
 /** Why: expenses offer expense categories and Others; income offers income categories and Others. */
-function categoriesFor(categories: Category[], type: TransactionType): Category[] {
+export function categoriesFor(categories: Category[], type: TransactionType): Category[] {
   return categories.filter((category) => category.type === type || category.type === 'both')
 }
 
 /** Why: a refusal that names a field is shown beside it; anything else is shown above the buttons. */
-function explainFailure(error: unknown): { fields: FieldErrors; general: string } {
+export function explainFailure(error: unknown): { fields: FieldErrors; general: string } {
   if (error instanceof ApiError && error.field) {
     return { fields: { [error.field]: error.message }, general: '' }
   }
