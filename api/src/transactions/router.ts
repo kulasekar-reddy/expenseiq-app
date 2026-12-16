@@ -34,8 +34,21 @@ function ownerIdOf(response: Response): string {
 
 export const transactionsRouter = Router()
 
-transactionsRouter.get('/', async (_request, response) => {
-  response.json(await listTransactions(ownerIdOf(response)))
+const listQuery = z.object({
+  search: z.string('Search must be text.').max(100, 'Search can have at most 100 characters.').optional(),
+  type: z.enum(TRANSACTION_TYPES, 'Choose expense or income.').optional(),
+})
+
+/** Why: the query string is user input, so it is checked like a body and refused with a plain sentence. */
+function parseListQuery(query: unknown): z.infer<typeof listQuery> {
+  const parsed = listQuery.safeParse(query ?? {})
+  if (parsed.success) return parsed.data
+  const issue = parsed.error.issues[0]
+  throw new HttpError(400, issue?.message ?? 'Check the search.', String(issue?.path[0] ?? ''))
+}
+
+transactionsRouter.get('/', async (request, response) => {
+  response.json(await listTransactions(ownerIdOf(response), parseListQuery(request.query)))
 })
 
 transactionsRouter.post('/', async (request, response) => {

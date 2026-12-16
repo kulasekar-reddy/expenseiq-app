@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router'
-import { Button, Card, EmptyState, ErrorMessage, PageHeader } from '@/components/ui'
+import { Button, Card, EmptyState, ErrorMessage, Field, PageHeader } from '@/components/ui'
 import { api } from '@/lib/api'
 import { iconSymbol } from '@/lib/categoryOptions'
 import { dayLabel, formatSigned, todayInIndia } from '@/lib/money'
@@ -68,23 +68,69 @@ function AddLink() {
   )
 }
 
+type TypeFilter = 'all' | 'expense' | 'income'
+
+const FILTER_CHOICES: Array<{ value: TypeFilter; label: string }> = [
+  { value: 'all', label: 'All' },
+  { value: 'expense', label: 'Expenses' },
+  { value: 'income', label: 'Income' },
+]
+
+/** Why: the search text goes in the query string, and the API ignores a missing type, so "All" sends none. */
+function listPath(search: string, type: TypeFilter): string {
+  const params = new URLSearchParams()
+  if (search.trim()) params.set('search', search.trim())
+  if (type !== 'all') params.set('type', type)
+  const text = params.toString()
+  return text ? `/transactions?${text}` : '/transactions'
+}
+
+interface FilterBarProps {
+  search: string
+  type: TypeFilter
+  onSearch: (search: string) => void
+  onType: (type: TypeFilter) => void
+}
+
+function FilterBar({ search, type, onSearch, onType }: FilterBarProps) {
+  return (
+    <div className="mb-4 space-y-3">
+      <Field label="Search by note or category" type="search" value={search}
+        onChange={(event) => onSearch(event.target.value)} />
+      <div role="group" aria-label="Filter by type" className="flex flex-wrap gap-2">
+        {FILTER_CHOICES.map((choice) => {
+          const current = choice.value === type
+          return (
+            <Button key={choice.value} look="secondary" aria-pressed={current}
+              className={current ? 'bg-accent! text-text! font-semibold' : ''}
+              onClick={() => onType(choice.value)}>
+              {choice.label}
+            </Button>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
 export function TransactionsPage() {
   const [rows, setRows] = useState<TransactionRow[] | undefined>(undefined)
   const [loadFailed, setLoadFailed] = useState(false)
+  const [search, setSearch] = useState('')
+  const [type, setType] = useState<TypeFilter>('all')
+  const [attempt, setAttempt] = useState(0)
   const saved = (useLocation().state as { saved?: boolean } | null)?.saved === true
-
-  const load = useCallback(async () => {
-    setLoadFailed(false)
-    try {
-      setRows(await api<TransactionRow[]>('/transactions'))
-    } catch {
-      setLoadFailed(true)
-    }
-  }, [])
+  const filtering = search.trim() !== '' || type !== 'all'
 
   useEffect(() => {
-    void load()
-  }, [load])
+    let current = true
+    setLoadFailed(false)
+    api<TransactionRow[]>(listPath(search, type))
+      .then((result) => { if (current) setRows(result) })
+      .catch(() => { if (current) setLoadFailed(true) })
+    return () => { current = false }
+  }, [search, type, attempt])
+  const load = useCallback(() => setAttempt((value) => value + 1), [])
 
   const header = <PageHeader title="Transactions" action={<AddLink />} />
   if (loadFailed) {
@@ -92,7 +138,7 @@ export function TransactionsPage() {
       <>
         {header}
         <ErrorMessage>Couldn't load transactions. Try again.</ErrorMessage>
-        <Button className="mt-4" onClick={() => void load()}>Try again</Button>
+        <Button className="mt-4" onClick={load}>Try again</Button>
       </>
     )
   }
@@ -105,9 +151,14 @@ export function TransactionsPage() {
           <strong>Saved</strong> <span>Transaction saved.</span>
         </p>
       )}
-      {rows.length === 0
-        ? <EmptyState title="No transactions yet. Add one or load sample data in Settings." />
-        : <TransactionList rows={rows} />}
+      {(rows.length > 0 || filtering) && (
+        <FilterBar search={search} type={type} onSearch={setSearch} onType={setType} />
+      )}
+      {rows.length > 0 && <TransactionList rows={rows} />}
+      {rows.length === 0 && filtering && <EmptyState title="Nothing matches your search." />}
+      {rows.length === 0 && !filtering && (
+        <EmptyState title="No transactions yet. Add one or load sample data in Settings." />
+      )}
     </>
   )
 }

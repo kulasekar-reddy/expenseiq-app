@@ -91,11 +91,26 @@ export async function createTransaction(ownerId: string, input: TransactionInput
   }
 }
 
-/** The person's transactions, newest day first, and within a day the latest added first. */
-export async function listTransactions(ownerId: string): Promise<TransactionView[]> {
-  const rows = await Transaction.find({ ownerId }).sort({ date: -1, createdAt: -1 }).lean()
+export interface TransactionFilter {
+  search?: string
+  type?: TransactionType
+}
+
+/** Why: search and type filter must combine, and search ignores case, so one place decides what matches (R17, R18). */
+function matchesFilter(view: TransactionView, filter: TransactionFilter): boolean {
+  if (filter.type && view.type !== filter.type) return false
+  const search = filter.search?.trim().toLowerCase()
+  if (!search) return true
+  return view.note.toLowerCase().includes(search) || view.category.toLowerCase().includes(search)
+}
+
+/** The person's transactions, newest day first, and within a day the latest added first; optionally narrowed by search text and type. */
+export async function listTransactions(ownerId: string, filter: TransactionFilter = {}): Promise<TransactionView[]> {
+  const query: Record<string, unknown> = { ownerId }
+  if (filter.type) query.type = filter.type
+  const rows = await Transaction.find(query).sort({ date: -1, createdAt: -1 }).lean()
   const categories = await categoriesById(ownerId, [...new Set(rows.map((row) => row.categoryId))])
-  return rows.map((row) => {
+  const views = rows.map((row) => {
     const category = categories.get(row.categoryId)
     return {
       id: String(row._id),
@@ -110,4 +125,5 @@ export async function listTransactions(ownerId: string): Promise<TransactionView
       note: row.note ?? '',
     }
   })
+  return views.filter((view) => matchesFilter(view, filter))
 }

@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
@@ -35,10 +35,20 @@ beforeEach(() => {
     if (url === '/api/categories') return json(200, CATEGORIES)
     if (method === 'POST') return post(JSON.parse(String(init?.body)))
     if (holdList) return new Promise<Response>(() => undefined)
-    return listStatus === 200 ? json(200, stored) : json(500, { detail: 'x' })
+    return listStatus === 200 ? json(200, filtered(url)) : json(500, { detail: 'x' })
   })
 })
 afterEach(() => vi.unstubAllGlobals())
+
+/** Behaves like the API: narrows the stored rows by the search and type in the query string. */
+function filtered(url: string): Saved[] {
+  const params = new URLSearchParams(url.split('?')[1] ?? '')
+  const search = (params.get('search') ?? '').toLowerCase()
+  const type = params.get('type')
+  return stored.filter((row) =>
+    (!type || row.type === type) &&
+    (!search || row.note.toLowerCase().includes(search) || row.category.toLowerCase().includes(search)))
+}
 
 function post(body: { type: string; amount: string; category: string; date: string; note: string }): Response {
   posted = body
@@ -137,6 +147,51 @@ test('days are grouped Today, Yesterday, then by date, newest first, with signs'
   expect(screen.getByText('−₹500.00')).toBeInTheDocument()
   expect(screen.getByText('+₹1,25,000.00')).toBeInTheDocument()
   expect(screen.getByText('−₹10.50')).toBeInTheDocument()
+})
+
+function seedThree(): void {
+  const today = todayInIndia()
+  stored = [
+    { id: 'a', type: 'expense', amountPaise: 50000, category: 'Food & Dining', date: today, note: 'lunch' },
+    { id: 'b', type: 'expense', amountPaise: 30000, category: 'Transport', date: today, note: 'auto to office' },
+    { id: 'c', type: 'income', amountPaise: 8000000, category: 'Salary', date: addDays(today, -1), note: '' },
+  ]
+}
+
+test('typing in the search box shows only matching entries, keeping grouping and format', async () => {
+  const user = userEvent.setup()
+  seedThree()
+  open('/transactions')
+  await user.type(await screen.findByLabelText('Search by note or category'), 'FOOD')
+  await waitFor(() => expect(screen.queryByText('−₹300.00')).toBeNull())
+  expect(screen.getByText('−₹500.00')).toBeInTheDocument()
+  expect(screen.queryByText('+₹80,000.00')).toBeNull()
+  expect(screen.getByRole('heading', { name: 'Today' })).toBeInTheDocument()
+})
+
+test('search and Income together can match nothing', async () => {
+  const user = userEvent.setup()
+  seedThree()
+  open('/transactions')
+  await user.type(await screen.findByLabelText('Search by note or category'), 'office')
+  await user.click(screen.getByRole('button', { name: 'Income' }))
+  expect(await screen.findByText('Nothing matches your search.')).toBeInTheDocument()
+})
+
+test('Expenses with a cleared search shows both expenses and no salary; the filter is marked', async () => {
+  const user = userEvent.setup()
+  seedThree()
+  open('/transactions')
+  await user.type(await screen.findByLabelText('Search by note or category'), 'zzz')
+  await screen.findByText('Nothing matches your search.')
+  await user.click(screen.getByRole('button', { name: 'Expenses' }))
+  await user.clear(screen.getByLabelText('Search by note or category'))
+  expect(await screen.findByText('−₹300.00')).toBeInTheDocument()
+  expect(screen.getByText('−₹500.00')).toBeInTheDocument()
+  expect(screen.queryByText('+₹80,000.00')).toBeNull()
+  expect(screen.getByRole('button', { name: 'Expenses' })).toHaveAttribute('aria-pressed', 'true')
+  await user.click(screen.getByRole('button', { name: 'All' }))
+  expect(await screen.findByText('+₹80,000.00')).toBeInTheDocument()
 })
 
 test('shows the empty, loading and error states', async () => {

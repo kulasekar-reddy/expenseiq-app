@@ -17,6 +17,61 @@ function add(cookie: string, body: Record<string, unknown>) {
 
 const lunch = { type: 'expense', amount: '500', category: 'Food & Dining', date: day(0), note: '' }
 
+describe('searching and filtering (R17, R18)', () => {
+  async function seed(): Promise<string> {
+    const cookie = await signIn()
+    await add(cookie, { ...lunch, note: 'lunch' })
+    await add(cookie, { ...lunch, amount: '300', category: 'Transport', note: 'auto to office' })
+    await add(cookie, { ...lunch, type: 'income', amount: '80000', category: 'Salary', note: '' })
+    return cookie
+  }
+
+  function list(cookie: string, query: string) {
+    return request(app).get(`/api/transactions${query}`).set('Cookie', cookie)
+  }
+
+  function amounts(response: { body: Array<{ amount: string }> }): string[] {
+    return response.body.map((item) => item.amount).sort()
+  }
+
+  test('search matches category name ignoring case', async () => {
+    const response = await list(await seed(), '?search=food')
+    expect(amounts(response)).toEqual(['500.00'])
+    expect(response.body[0].category).toBe('Food & Dining')
+  })
+
+  test('search matches the note ignoring case', async () => {
+    expect(amounts(await list(await seed(), '?search=OFFICE'))).toEqual(['300.00'])
+  })
+
+  test('the type filter shows all, only expenses or only income', async () => {
+    const cookie = await seed()
+    expect(await list(cookie, '')).toHaveProperty('body.length', 3)
+    expect(amounts(await list(cookie, '?type=expense'))).toEqual(['300.00', '500.00'])
+    expect(amounts(await list(cookie, '?type=income'))).toEqual(['80000.00'])
+  })
+
+  test('search and type must both match', async () => {
+    const cookie = await seed()
+    expect((await list(cookie, '?search=office&type=income')).body).toEqual([])
+    expect(amounts(await list(cookie, '?search=office&type=expense'))).toEqual(['300.00'])
+  })
+
+  test('a blank search shows everything and an empty result is an empty list', async () => {
+    const cookie = await seed()
+    expect((await list(cookie, '?search=%20')).body).toHaveLength(3)
+    expect((await list(cookie, '?search=zzz')).body).toEqual([])
+  })
+
+  test('bad queries are refused', async () => {
+    const cookie = await seed()
+    const badType = await list(cookie, '?type=transfer')
+    expect(badType.status).toBe(400)
+    expect(badType.body.field).toBe('type')
+    expect((await list(cookie, `?search=${'x'.repeat(101)}`)).status).toBe(400)
+  })
+})
+
 describe('adding', () => {
   test('a valid expense is saved and listed (R11)', async () => {
     const cookie = await signIn()
