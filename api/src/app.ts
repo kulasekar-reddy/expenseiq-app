@@ -1,6 +1,7 @@
 // The API. Each feature is its own folder under src/ with a `router`, added below.
 import express, { type Express, type NextFunction, type Request, type Response } from 'express'
 import { ZodError } from 'zod'
+import { authRouter } from './auth/router.ts'
 import { HttpError } from './errors.ts'
 
 export async function createApp(): Promise<Express> {
@@ -12,12 +13,15 @@ export async function createApp(): Promise<Express> {
     response.json({ status: 'ok' })
   })
 
-  // Feature routers go here: app.use('/api/things', thingsRouter)
+  app.use('/api/auth', authRouter)
 
   if (process.env.TEST_MODE === '1') {
     const { testRouter } = await import('./testmode.ts')
     app.use('/api/test', testRouter)
   }
+
+  // Feature routers go here, always behind the session guard (R5):
+  //   app.use('/api/things', requireSession, thingsRouter)
 
   app.use('/api', () => {
     throw new HttpError(404, 'Not found')
