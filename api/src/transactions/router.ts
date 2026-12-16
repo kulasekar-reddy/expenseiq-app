@@ -44,6 +44,9 @@ export const transactionsRouter = Router()
 const listQuery = z.object({
   search: z.string('Search must be text.').max(100, 'Search can have at most 100 characters.').optional(),
   type: z.enum(TRANSACTION_TYPES, 'Choose expense or income.').optional(),
+  categoryId: z.string('Category must be text.').max(100, 'Category is too long.').optional(),
+  from: z.string('Enter a valid date.').regex(/^\d{4}-\d{2}-\d{2}$/, 'Enter a valid date.').optional(),
+  to: z.string('Enter a valid date.').regex(/^\d{4}-\d{2}-\d{2}$/, 'Enter a valid date.').optional(),
 })
 
 /** Why: the query string is user input, so it is checked like a body and refused with a plain sentence. */

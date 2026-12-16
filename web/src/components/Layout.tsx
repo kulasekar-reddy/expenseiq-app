@@ -6,6 +6,7 @@ import { Button } from './ui'
 const links = [
   { to: '/', label: 'Home' },
   { to: '/transactions', label: 'Transactions' },
+  { to: '/insights', label: 'Insights' },
   { to: '/categories', label: 'Categories' },
 ]
 

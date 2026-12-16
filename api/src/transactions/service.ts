@@ -161,11 +161,17 @@ export async function moveToCategory(ownerId: string, fromCategoryId: string, to
 export interface TransactionFilter {
   search?: string
   type?: TransactionType
+  categoryId?: string
+  from?: string
+  to?: string
 }
 
 /** Why: search and type filter must combine, and search ignores case, so one place decides what matches (R17, R18). */
 function matchesFilter(view: TransactionView, filter: TransactionFilter): boolean {
   if (filter.type && view.type !== filter.type) return false
+  if (filter.categoryId && view.categoryId !== filter.categoryId) return false
+  if (filter.from && view.date < filter.from) return false
+  if (filter.to && view.date > filter.to) return false
   const search = filter.search?.trim().toLowerCase()
   if (!search) return true
   return view.note.toLowerCase().includes(search) || view.category.toLowerCase().includes(search)

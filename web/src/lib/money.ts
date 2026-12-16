@@ -16,6 +16,14 @@ export function addDays(day: string, offset: number): string {
   return date.toISOString().slice(0, 10)
 }
 
+/** First and last day of the month that contains the given day, as YYYY-MM-DD texts. */
+export function monthRange(day: string): { from: string; to: string } {
+  const [year = 0, month = 1] = day.split('-').map(Number)
+  const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate()
+  const prefix = day.slice(0, 7)
+  return { from: `${prefix}-01`, to: `${prefix}-${String(lastDay).padStart(2, '0')}` }
+}
+
 /** Why: the list says Today and Yesterday, and a plain date such as "15 Dec 2026" for older days. */
 export function dayLabel(day: string, today: string): string {
   if (day === today) return 'Today'

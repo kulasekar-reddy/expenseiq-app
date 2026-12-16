@@ -1,6 +1,7 @@
 // Insights: the one place that adds up a person's money (R6-R10). Knows nothing about HTTP.
 import { read, save } from '../cache.ts'
 import { today } from '../clock.ts'
+import { resolveRange, type DateRange } from './range.ts'
 import { listTransactions, type TransactionView } from '../transactions/service.ts'
 
 const RECENT_COUNT = 5
@@ -74,4 +75,38 @@ export async function homeSummary(ownerId: string): Promise<HomeSummary> {
   const summary = summarise(month, await listTransactions(ownerId))
   await save(key, summary, CACHE_SECONDS)
   return summary
+}
+
+export interface CategoryBreakdown extends CategorySpending {
+  sharePercent: number
+  count: number
+  averagePaise: number
+}
+
+export interface RangeBreakdown extends DateRange {
+  totalPaise: number
+  categories: CategoryBreakdown[]
+}
+
+/** Why: share is rounded to a whole percent and average to the nearest paisa, here and nowhere else. */
+function withFigures(items: Array<CategorySpending & { count: number }>, totalPaise: number): CategoryBreakdown[] {
+  return items.map((item) => ({
+    ...item,
+    sharePercent: Math.round((item.amountPaise / totalPaise) * 100),
+    averagePaise: Math.round(item.amountPaise / item.count),
+  }))
+}
+
+/**
+ * Spending by category for a date range (expenses only). Worked out from the stored rows on every
+ * call, so a change to a transaction or category shows at once.
+ */
+export async function categoryBreakdown(ownerId: string, from?: string, to?: string): Promise<RangeBreakdown> {
+  const range = resolveRange(from, to)
+  const expenses = await listTransactions(ownerId, { type: 'expense', ...range })
+  const counts = new Map<string, number>()
+  for (const row of expenses) counts.set(row.categoryId, (counts.get(row.categoryId) ?? 0) + 1)
+  const totalPaise = sumPaise(expenses)
+  const items = spendingByCategory(expenses).map((item) => ({ ...item, count: counts.get(item.categoryId) ?? 0 }))
+  return { ...range, totalPaise, categories: withFigures(items, totalPaise) }
 }
