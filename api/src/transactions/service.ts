@@ -1,0 +1,113 @@
+// Transaction rules: amount, date, type and category checks (R11-R14, R21). Knows nothing about HTTP.
+import { forget } from '../cache.ts'
+import { categoriesById, findCategoryForType } from '../categories/service.ts'
+import { now, today } from '../clock.ts'
+import { HttpError } from '../errors.ts'
+import { Transaction, type TransactionType } from './model.ts'
+
+export interface TransactionInput {
+  type: TransactionType
+  amount: string
+  category: string
+  date: string
+  note: string
+}
+
+export interface TransactionView {
+  id: string
+  type: TransactionType
+  amount: string
+  amountPaise: number
+  categoryId: string
+  category: string
+  categoryColor: string
+  categoryIcon: string
+  date: string
+  note: string
+}
+
+export const AMOUNT_ZERO_MESSAGE = 'Amount must be more than zero.'
+export const AMOUNT_DECIMALS_MESSAGE = 'Amount can have at most two decimal places.'
+export const AMOUNT_INVALID_MESSAGE = 'Enter the amount as a number.'
+export const FUTURE_DATE_MESSAGE = "Date can't be in the future."
+export const DATE_INVALID_MESSAGE = 'Enter a valid date.'
+export const CATEGORY_MISFIT_MESSAGE = 'Pick a category that fits this type.'
+
+const PAISE_PER_RUPEE = 100
+
+/** Why: money is kept as whole paise, so the rupees text is checked and converted exactly, never as a float. */
+export function paiseFromRupees(amount: string): number {
+  const text = amount.trim()
+  if (!/^-?\d+(\.\d*)?$/.test(text)) throw new HttpError(400, AMOUNT_INVALID_MESSAGE, 'amount')
+  const [whole = '0', fraction = ''] = text.replace('-', '').split('.')
+  if (fraction.length > 2) throw new HttpError(400, AMOUNT_DECIMALS_MESSAGE, 'amount')
+  const paise = Number(whole) * PAISE_PER_RUPEE + Number(fraction.padEnd(2, '0'))
+  if (text.startsWith('-') || paise <= 0) throw new HttpError(400, AMOUNT_ZERO_MESSAGE, 'amount')
+  if (!Number.isSafeInteger(paise)) throw new HttpError(400, AMOUNT_INVALID_MESSAGE, 'amount')
+  return paise
+}
+
+/** Why: a date must be a real calendar day and never later than today. */
+export function checkDate(date: string): void {
+  const parsed = new Date(`${date}T00:00:00Z`)
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || parsed.toISOString().slice(0, 10) !== date) {
+    throw new HttpError(400, DATE_INVALID_MESSAGE, 'date')
+  }
+  if (date > today()) throw new HttpError(400, FUTURE_DATE_MESSAGE, 'date')
+}
+
+/** Format paise as rupees text with two decimals, for the API's answers. */
+export function rupeesFromPaise(paise: number): string {
+  return `${Math.floor(paise / PAISE_PER_RUPEE)}.${String(paise % PAISE_PER_RUPEE).padStart(2, '0')}`
+}
+
+/** Add a transaction after checking every rule; nothing is saved when a check fails. */
+export async function createTransaction(ownerId: string, input: TransactionInput): Promise<TransactionView> {
+  const amountPaise = paiseFromRupees(input.amount)
+  checkDate(input.date)
+  const category = await findCategoryForType(ownerId, input.category, input.type)
+  if (!category) throw new HttpError(400, CATEGORY_MISFIT_MESSAGE, 'category')
+  const created = await Transaction.create({
+    ownerId,
+    type: input.type,
+    amountPaise,
+    categoryId: category.id,
+    date: input.date,
+    note: input.note,
+    createdAt: now().getTime(),
+  })
+  await forget(`totals:${ownerId}`)
+  return {
+    id: String(created._id),
+    type: input.type,
+    amount: rupeesFromPaise(amountPaise),
+    amountPaise,
+    categoryId: category.id,
+    category: category.name,
+    categoryColor: category.color,
+    categoryIcon: category.icon,
+    date: input.date,
+    note: input.note,
+  }
+}
+
+/** The person's transactions, newest day first, and within a day the latest added first. */
+export async function listTransactions(ownerId: string): Promise<TransactionView[]> {
+  const rows = await Transaction.find({ ownerId }).sort({ date: -1, createdAt: -1 }).lean()
+  const categories = await categoriesById(ownerId, [...new Set(rows.map((row) => row.categoryId))])
+  return rows.map((row) => {
+    const category = categories.get(row.categoryId)
+    return {
+      id: String(row._id),
+      type: row.type as TransactionType,
+      amount: rupeesFromPaise(row.amountPaise),
+      amountPaise: row.amountPaise,
+      categoryId: row.categoryId,
+      category: category?.name ?? 'Others',
+      categoryColor: category?.color ?? '#475569',
+      categoryIcon: category?.icon ?? 'tag',
+      date: row.date,
+      note: row.note ?? '',
+    }
+  })
+}

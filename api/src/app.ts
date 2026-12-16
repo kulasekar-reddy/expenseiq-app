@@ -4,6 +4,7 @@ import { ZodError } from 'zod'
 import { authRouter, requireSession } from './auth/router.ts'
 import { categoriesRouter } from './categories/router.ts'
 import { HttpError } from './errors.ts'
+import { transactionsRouter } from './transactions/router.ts'
 
 export async function createApp(): Promise<Express> {
   const app = express()
@@ -24,6 +25,7 @@ export async function createApp(): Promise<Express> {
   // Feature routers go here, always behind the session guard (R5):
   //   app.use('/api/things', requireSession, thingsRouter)
   app.use('/api/categories', requireSession, categoriesRouter)
+  app.use('/api/transactions', requireSession, transactionsRouter)
 
   app.use('/api', () => {
     throw new HttpError(404, 'Not found')
@@ -31,7 +33,8 @@ export async function createApp(): Promise<Express> {
   app.use((error: unknown, _request: Request, response: Response, _next: NextFunction) => {
     const { status, detail } = explain(error)
     if (status === 500) console.error(error)
-    response.status(status).json({ detail })
+    const field = error instanceof HttpError ? error.field : undefined
+    response.status(status).json(field ? { detail, field } : { detail })
   })
   return app
 }

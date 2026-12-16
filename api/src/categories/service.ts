@@ -156,6 +156,27 @@ export async function updateCategory(
   }
 }
 
+/**
+ * Why: other features (transactions) pick a category by name or id and must never reach into this
+ * module's data; returns undefined when it does not exist, is not visible, or does not fit the type.
+ */
+export async function findCategoryForType(
+  ownerId: string,
+  reference: string,
+  type: 'expense' | 'income',
+): Promise<CategoryView | undefined> {
+  const all = await listCategories(ownerId)
+  const wanted = nameKeyOf(reference)
+  const fits = (item: CategoryView): boolean => item.type === type || item.type === 'both'
+  return all.find((item) => fits(item) && (item.id === reference || nameKeyOf(item.name) === wanted))
+}
+
+/** Why: lists show a category's name and colour, and the category module owns that data. */
+export async function categoriesById(ownerId: string, ids: string[]): Promise<Map<string, CategoryView>> {
+  const all = await listCategories(ownerId)
+  return new Map(all.filter((item) => ids.includes(item.id)).map((item) => [item.id, item]))
+}
+
 /** Deleting needs transactions to move to Others, which comes with the transactions story. */
 export async function deleteCategory(ownerId: string, id: string): Promise<never> {
   const current = await findVisible(ownerId, id)

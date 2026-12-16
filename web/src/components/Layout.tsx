@@ -5,6 +5,7 @@ import { Button } from './ui'
 // One entry per page a person can open from anywhere.
 const links = [
   { to: '/', label: 'Home' },
+  { to: '/transactions', label: 'Transactions' },
   { to: '/categories', label: 'Categories' },
 ]
 
