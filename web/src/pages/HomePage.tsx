@@ -55,6 +55,7 @@ function SpendingChart({ categories }: { categories: CategorySpending[] }) {
           </div>
         ))}
       </div>
+      <div className="overflow-x-auto">
       <table className="w-full text-sm">
         <caption className="sr-only">Spending by category this month</caption>
         <thead>
@@ -72,6 +73,7 @@ function SpendingChart({ categories }: { categories: CategorySpending[] }) {
           ))}
         </tbody>
       </table>
+      </div>
     </>
   )
 }

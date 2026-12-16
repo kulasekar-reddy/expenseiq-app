@@ -38,7 +38,7 @@ export function Layout() {
                 end={link.to === '/'}
                 className={({ isActive }) =>
                   `rounded-control px-3 py-2 text-sm font-medium ${
-                    isActive ? 'bg-primary text-on-primary' : 'text-muted hover:text-text'
+                    isActive ? 'bg-primary text-on-primary underline underline-offset-4' : 'text-muted hover:text-text'
                   }`
                 }
               >

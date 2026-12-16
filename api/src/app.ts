@@ -7,11 +7,13 @@ import { chatRouter } from './chat/router.ts'
 import { demoRouter } from './demo/router.ts'
 import { HttpError } from './errors.ts'
 import { insightsRouter } from './insights/router.ts'
+import { logRequests } from './requestLog.ts'
 import { transactionsRouter } from './transactions/router.ts'
 
 export async function createApp(): Promise<Express> {
   const app = express()
   app.disable('x-powered-by')
+  app.use(logRequests)
   app.use(express.json({ limit: '1mb' }))
 
   app.get('/api/health', (_request, response) => {

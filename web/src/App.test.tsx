@@ -103,6 +103,15 @@ test('a signed-in person stays on the page after a refresh', async () => {
   expect(await screen.findByRole('button', { name: 'Log out' })).toBeInTheDocument()
 })
 
+test('the current menu item is underlined and announced as current', async () => {
+  signedIn = true
+  open('/')
+  const link = await screen.findByRole('link', { name: 'Home' })
+  expect(link).toHaveClass('underline')
+  expect(link).toHaveAttribute('aria-current', 'page')
+  expect(screen.getByRole('link', { name: 'Chat' })).not.toHaveAttribute('aria-current')
+})
+
 test('Log out returns to the login page, and pages stay closed', async () => {
   signedIn = true
   open('/')
