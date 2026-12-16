@@ -1,0 +1,19 @@
+{
+  "settings": [
+    {
+      "name": "MONGODB_URI",
+      "kind": "mongodb",
+      "label": "MongoDB Atlas address",
+      "why": "Where to keep the data. Leave it empty to keep it on this computer.",
+      "secret": true,
+      "get": "https://cloud.mongodb.com"
+    },
+    {
+      "name": "MONGODB_DB",
+      "label": "Database name",
+      "why": "The only database this app uses",
+      "default": "expenseiq"
+    }
+  ],
+  "hosts": []
+}

@@ -1,0 +1,17 @@
+/* The design tokens. Idea2Ship rewrites this file from the approved design; components use only
+   these names (bg-primary, text-muted, rounded-card ...), never raw colours. */
+@theme {
+  --color-background: #f7f8fa;
+  --color-surface: #ffffff;
+  --color-text: #17202e;
+  --color-muted: #5b6676;
+  --color-border: #dde2e9;
+  --color-primary: #1f5fbf;
+  --color-on-primary: #ffffff;
+  --color-success: #1b7a43;
+  --color-warning: #8a5a00;
+  --color-danger: #b3261e;
+  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --radius-control: 0.5rem;
+  --radius-card: 0.75rem;
+}
