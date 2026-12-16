@@ -111,6 +111,11 @@ export async function categoryBreakdown(ownerId: string, from?: string, to?: str
   return { ...range, totalPaise, categories: withFigures(items, totalPaise) }
 }
 
+/** Why: chat answers income and balance questions, and income is added up here like everything else. */
+export async function incomeTotalPaise(ownerId: string, range: DateRange): Promise<number> {
+  return sumPaise(await listTransactions(ownerId, { type: 'income', ...range }))
+}
+
 const MONTHS_SHOWN = 6
 const MILLISECONDS_PER_DAY = 86_400_000
 

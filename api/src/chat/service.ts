@@ -5,6 +5,7 @@ import { today } from '../clock.ts'
 import { HttpError } from '../errors.ts'
 import { call, setting, Unavailable } from '../outside.ts'
 import { paiseFromRupees, rupeesFromPaise } from '../transactions/service.ts'
+import { answerQuestion, isQuestion, type QuestionInterpretation } from './questions.ts'
 
 export const AMOUNT_QUESTION = 'How much was it?'
 export const AI_UNAVAILABLE_MESSAGE = 'The AI is unavailable right now. You can still add transactions by hand.'
@@ -24,7 +25,7 @@ export interface ProposedEntry {
 export type ChatAnswer = { reply: string; entry?: undefined } | { entry: ProposedEntry; reply?: undefined }
 
 /** What the AI says it understood; every field is unchecked until `checkInterpretation` has run. */
-interface Interpretation {
+interface Interpretation extends QuestionInterpretation {
   type?: unknown
   amount?: unknown
   category?: unknown
@@ -37,7 +38,11 @@ function buildInstructions(categories: CategoryView[]): string {
   const names = categories.map((item) => `${item.name} (${item.type})`).join(', ')
   return [
     'You read one sentence about a person\'s money and answer with JSON only.',
-    'Keys: "type" ("expense" or "income"), "amount" (rupees as a number, or null if missing or unclear),',
+    'Key "intent": "add_entry" when the person records money spent or received; for a question use',
+    '"total_spent", "total_income", "balance", "top_category" or "compare_months" (also give "category" from the list',
+    'for spending on one category, and "month" as "this" or "last"); "advice" for investment or tax advice;',
+    '"other" for anything else. Never answer the question yourself.',
+    'For add_entry also give these keys: "type" ("expense" or "income"), "amount" (rupees as a number, or null if missing or unclear),',
     `"category" (one of: ${names}; use "${FALLBACK_CATEGORY}" if none fits),`,
     '"date" (YYYY-MM-DD; resolve words such as yesterday from today\'s date, and use today if none is said),',
     '"note" (a short English note, for example "lunch").',
@@ -126,7 +131,9 @@ async function checkInterpretation(ownerId: string, found: Interpretation): Prom
 export async function interpretMessage(ownerId: string, message: string): Promise<ChatAnswer> {
   const categories = await listCategories(ownerId)
   try {
-    return await checkInterpretation(ownerId, await askAi(message, categories))
+    const found = await askAi(message, categories)
+    if (isQuestion(found.intent)) return { reply: await answerQuestion(ownerId, found) }
+    return await checkInterpretation(ownerId, found)
   } catch (error) {
     if (error instanceof Unavailable) throw new HttpError(503, AI_UNAVAILABLE_MESSAGE)
     throw error

@@ -33,6 +33,15 @@ export function currentMonthRange(): DateRange {
   return { from: `${month}-01`, to: `${month}-${String(lastDay).padStart(2, '0')}` }
 }
 
+/** Why: chat compares this month with last month, and must use the same month edges as Insights. */
+export function previousMonthRange(): DateRange {
+  const [year = 0, monthNumber = 1] = today().slice(0, 7).split('-').map(Number)
+  const first = new Date(Date.UTC(year, monthNumber - 2, 1))
+  const month = first.toISOString().slice(0, 7)
+  const lastDay = new Date(Date.UTC(year, monthNumber - 1, 0)).getUTCDate()
+  return { from: `${month}-01`, to: `${month}-${String(lastDay).padStart(2, '0')}` }
+}
+
 /** Why: the API must refuse a bad range itself (400), whatever the page sent. Start and end on the same day are allowed. */
 export function resolveRange(from: string | undefined, to: string | undefined): DateRange {
   const fallback = currentMonthRange()

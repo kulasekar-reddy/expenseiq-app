@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { ChatEntryCard, type ProposedEntry } from '@/components/ChatEntryCard'
 import { Button, Card, EmptyState, ErrorMessage, Field, PageHeader } from '@/components/ui'
 import { api, ApiError } from '@/lib/api'
@@ -21,15 +21,24 @@ export function ChatPage() {
   const [thinking, setThinking] = useState(false)
   const [error, setError] = useState('')
   const [nextId, setNextId] = useState(1)
+  const [suggestions, setSuggestions] = useState<string[]>([])
 
   function add(...added: NewChatItem[]) {
     setItems((current) => [...current, ...added.map((item, index): ChatItem => ({ ...item, id: nextId + index }))])
     setNextId((current) => current + added.length)
   }
 
-  async function send(event: FormEvent) {
+  useEffect(() => {
+    api<string[]>('/chat/suggestions').then(setSuggestions, () => setSuggestions([]))
+  }, [])
+
+  function submit(event: FormEvent) {
     event.preventDefault()
-    const text = message.trim()
+    void send(message)
+  }
+
+  async function send(typed: string) {
+    const text = typed.trim()
     if (!text || thinking) return
     setError('')
     setMessage('')
@@ -56,7 +65,7 @@ export function ChatPage() {
         <Card>
           <div className="space-y-3" aria-live="polite">
             {items.length === 0 && (
-              <EmptyState title="Type an entry to get started.">Try “I spent 500 on lunch” or “Got salary 80000 yesterday”.</EmptyState>
+              <EmptyState title="Type an entry to get started.">Try “I spent 500 on lunch”, or ask a question about your spending.</EmptyState>
             )}
             {items.map((item) => (
               <ChatLine key={item.id} item={item} onDiscard={() => setItems((current) => current.filter((row) => row.id !== item.id))} />
@@ -65,7 +74,16 @@ export function ChatPage() {
             {error && <ErrorMessage>{error}</ErrorMessage>}
           </div>
         </Card>
-        <form noValidate onSubmit={(event) => void send(event)} className="space-y-2">
+        {suggestions.length > 0 && (
+          <div role="group" aria-label="Suggested questions" className="flex flex-wrap gap-2">
+            {suggestions.map((question) => (
+              <Button key={question} type="button" look="secondary" disabled={thinking} onClick={() => void send(question)}>
+                {question}
+              </Button>
+            ))}
+          </div>
+        )}
+        <form noValidate onSubmit={submit} className="space-y-2">
           <Field label="Message" value={message} maxLength={500} autoComplete="off"
             onChange={(event) => setMessage(event.target.value)} />
           <Button type="submit" className="w-full sm:w-auto" disabled={thinking || !message.trim()}>Send</Button>

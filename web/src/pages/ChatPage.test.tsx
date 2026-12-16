@@ -10,6 +10,9 @@ const CATEGORIES = [
 ]
 const LUNCH = { type: 'expense', amount: '500.00', categoryId: 'c1', category: 'Food & Dining', date: '2026-12-16', note: 'lunch' }
 
+const SUGGESTIONS = ['How much did I spend on food this month?', "What's my top category?"]
+const sentMessages: string[] = []
+
 let interpretation: { status: number; body: unknown }
 let posted: Array<Record<string, string>>
 let refusal: { detail: string; field: string } | undefined
@@ -22,12 +25,15 @@ function json(status: number, body: unknown): Response {
 beforeEach(() => {
   interpretation = { status: 200, body: { entry: LUNCH } }
   posted = []
+  sentMessages.length = 0
   refusal = undefined
   release = undefined
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
     if (url === '/api/auth/me') return json(200, { username: 'admin' })
     if (url === '/api/categories') return json(200, CATEGORIES)
+    if (url === '/api/chat/suggestions') return json(200, SUGGESTIONS)
     if (url === '/api/chat/interpret') {
+      sentMessages.push((JSON.parse(String(init?.body)) as { message: string }).message)
       await new Promise<void>((resolve) => { release = resolve; if (!hold) resolve() })
       return json(interpretation.status, interpretation.body)
     }
@@ -134,6 +140,19 @@ test('Others is proposed when no category fits and can be changed in Edit', asyn
   await user.selectOptions(await screen.findByLabelText('Category'), 'c1')
   await user.click(screen.getByRole('button', { name: 'Save' }))
   expect(await screen.findByText('Saved: ₹250.00 in Food & Dining.')).toBeInTheDocument()
+})
+
+test('the suggested questions are shown on the Chat page', async () => {
+  render(<MemoryRouter initialEntries={['/chat']}><App /></MemoryRouter>)
+  for (const question of SUGGESTIONS) expect(await screen.findByRole('button', { name: question })).toBeInTheDocument()
+})
+
+test('clicking a suggested question sends it and shows the answer', async () => {
+  interpretation = { status: 200, body: { reply: 'You spent ₹800.00 on Food & Dining this month.' } }
+  render(<MemoryRouter initialEntries={['/chat']}><App /></MemoryRouter>)
+  await userEvent.click(await screen.findByRole('button', { name: SUGGESTIONS[0] }))
+  expect(await screen.findByText('You spent ₹800.00 on Food & Dining this month.')).toBeInTheDocument()
+  expect(sentMessages).toEqual([SUGGESTIONS[0]])
 })
 
 test('when the AI is unavailable the page says so', async () => {
