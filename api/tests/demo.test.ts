@@ -66,6 +66,16 @@ describe('load sample data (R51)', () => {
     expect(await monthlySpendingOf(cookie)).toEqual(firstMonths)
   })
 
+  test('loading twice keeps the very same rows, so Home answers the same', async () => {
+    moveTo('2026-12-15')
+    const cookie = await signIn()
+    await loadSamples(cookie)
+    const first = await request(app).get('/api/insights/home').set('Cookie', cookie)
+    await loadSamples(cookie)
+    const second = await request(app).get('/api/insights/home').set('Cookie', cookie)
+    expect(second.body).toEqual(first.body)
+  })
+
   test('a transaction the person added stays when samples are loaded again', async () => {
     moveTo('2026-12-15')
     const cookie = await signIn()

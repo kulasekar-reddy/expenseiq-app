@@ -30,6 +30,7 @@ interface DateRange {
 const ORDER_MESSAGE = 'Pick a start date that is before the end date.'
 const LENGTH_MESSAGE = 'Pick a range of 366 days or fewer.'
 const MAX_RANGE_DAYS = 366
+const MINIMUM_LOADING_MS = 150
 const LOAD_MESSAGE = "Couldn't load insights. Try again."
 
 /** Why: bars alone would rely on colour, so each bar sits above the same figures as text. */
@@ -63,9 +64,10 @@ function CategoryTable({ categories, selectedId, onSelect }:
         </thead>
         <tbody className="divide-y divide-border">
           {categories.map((item) => (
-            <tr key={item.categoryId} className={item.categoryId === selectedId ? 'bg-background' : ''}>
+            <tr key={item.categoryId} onClick={() => onSelect(item)}
+              className={`cursor-pointer ${item.categoryId === selectedId ? 'bg-background' : ''}`}>
               <th scope="row" className="py-2 text-left font-normal">
-                <button type="button" aria-pressed={item.categoryId === selectedId} onClick={() => onSelect(item)}
+                <button type="button" aria-pressed={item.categoryId === selectedId}
                   className="min-h-10 text-left font-medium text-primary underline">
                   {item.category}
                 </button>
@@ -170,8 +172,10 @@ export function InsightsPage() {
     let current = true
     setLoadFailed(false)
     setData(undefined)
+    // Why: an instant answer would flash "Loading insights…" for a single frame; keep it readable.
+    const minimumLoading = new Promise((resolve) => setTimeout(resolve, MINIMUM_LOADING_MS))
     api<RangeBreakdown>(`/insights/categories?from=${range.from}&to=${range.to}`)
-      .then((result) => { if (current) setData(result) })
+      .then(async (result) => { await minimumLoading; if (current) setData(result) })
       .catch((error: unknown) => {
         if (!current) return
         if (error instanceof ApiError && error.status === 400) setRangeError(error.message)

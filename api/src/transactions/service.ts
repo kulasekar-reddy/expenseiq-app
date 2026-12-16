@@ -168,6 +168,15 @@ export interface SampleRow {
 
 /** Why: loading the demo twice must leave the same totals, so earlier sample rows go before the new ones come in. */
 export async function replaceSampleTransactions(ownerId: string, rows: SampleRow[]): Promise<void> {
+  const existing = await Transaction.find({ ownerId, isSample: true }).sort({ _id: 1 }).select('_id').lean()
+  if (existing.length === rows.length && rows.length > 0) {
+    // Why: rewriting the rows in place keeps their ids, so Home looks exactly the same after a second load.
+    await Transaction.bulkWrite(existing.map((row, index) => ({
+      updateOne: { filter: { _id: row._id, ownerId }, update: { $set: rows[index] } },
+    })))
+    await forget(`totals:${ownerId}`)
+    return
+  }
   await Transaction.deleteMany({ ownerId, isSample: true })
   const createdAt = now().getTime()
   await Transaction.insertMany(rows.map((row) => ({ ...row, ownerId, createdAt, isSample: true })))

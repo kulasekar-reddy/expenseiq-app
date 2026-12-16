@@ -87,6 +87,7 @@ export function CategoriesPage() {
   const [deleteError, setDeleteError] = useState('')
   const [pending, setPending] = useState<{ category: Category; count: number } | undefined>(undefined)
   const [deleting, setDeleting] = useState(false)
+  const [adding, setAdding] = useState(false)
 
   const load = useCallback(async () => {
     setLoadFailed(false)
@@ -104,6 +105,7 @@ export function CategoriesPage() {
   /** Why: the form shows the API's own sentence, so a refusal is thrown back to it. */
   async function add(draft: CategoryDraft) {
     await api('/categories', { method: 'POST', body: draft })
+    setAdding(false)
     setDeletedNotice('')
     setSaved(true)
     await load()
@@ -174,10 +176,14 @@ export function CategoriesPage() {
             <strong>Saved</strong> <span>Category saved.</span>
           </p>
         )}
-        <Card title="Add a category">
-          <CategoryForm initial={NEW_CATEGORY} submitLabel="Add category"
-            key={categories.length} onSubmit={add} />
-        </Card>
+        {adding ? (
+          <Card title="Add a category">
+            <CategoryForm initial={NEW_CATEGORY} submitLabel="Add category" onCancel={() => setAdding(false)}
+              key={categories.length} onSubmit={add} />
+          </Card>
+        ) : (
+          <Button onClick={() => setAdding(true)}>Add category</Button>
+        )}
         <Card title="Your categories">
           {own.length === 0 ? (
             <EmptyState title="You haven't added any categories yet." />

@@ -69,7 +69,13 @@ function open() {
   render(<MemoryRouter initialEntries={['/categories']}><App /></MemoryRouter>)
 }
 
+/** The add form stays closed until the person asks for it. */
+async function openAddForm() {
+  await userEvent.click(await screen.findByRole('button', { name: 'Add category' }))
+}
+
 async function addPets(type = 'Expenses') {
+  await openAddForm()
   await userEvent.type(await screen.findByLabelText('Name'), 'Pets')
   await userEvent.selectOptions(screen.getByLabelText('Used for'), type)
   await userEvent.selectOptions(screen.getByLabelText('Icon'), 'paw')
@@ -122,6 +128,7 @@ test('adding Pets shows it with "Category saved."', async () => {
 
 test('an empty name is refused with "Enter a name." and nothing is sent', async () => {
   open()
+  await openAddForm()
   await userEvent.type(await screen.findByLabelText('Name'), '   ')
   await userEvent.click(screen.getByRole('button', { name: 'Add category' }))
   expect(screen.getByText('Enter a name.')).toBeInTheDocument()
@@ -131,6 +138,7 @@ test('an empty name is refused with "Enter a name." and nothing is sent', async 
 test('a duplicate name shows the API message and adds no second one', async () => {
   own.push({ id: 'o0', name: 'Pets', type: 'expense', icon: 'paw', color: '#8A4FFF', isBuiltIn: false })
   open()
+  await openAddForm()
   await userEvent.type(await screen.findByLabelText('Name'), 'pets')
   await userEvent.click(screen.getByRole('button', { name: 'Add category' }))
   expect(await screen.findByText('A category with this name already exists.')).toBeInTheDocument()
@@ -198,11 +206,11 @@ test('editing name, icon and colour shows the new values and "Category saved."',
   own.push({ id: 'o0', name: 'Pets', type: 'expense', icon: 'paw', color: '#8A4FFF', isBuiltIn: false })
   open()
   await userEvent.click(await screen.findByRole('button', { name: 'Edit Pets' }))
-  const name = screen.getAllByLabelText('Name')[1] as HTMLElement
+  const name = screen.getByLabelText('Name')
   await userEvent.clear(name)
   await userEvent.type(name, 'Pet care')
-  await userEvent.selectOptions(screen.getAllByLabelText('Icon')[1] as HTMLElement, 'heart')
-  await userEvent.selectOptions(screen.getAllByLabelText('Colour')[1] as HTMLElement, 'Red')
+  await userEvent.selectOptions(screen.getByLabelText('Icon'), 'heart')
+  await userEvent.selectOptions(screen.getByLabelText('Colour'), 'Red')
   await userEvent.click(screen.getByRole('button', { name: 'Save category' }))
   expect(await screen.findByText('Category saved.')).toBeInTheDocument()
   expect(await screen.findByText('Pet care')).toBeInTheDocument()
