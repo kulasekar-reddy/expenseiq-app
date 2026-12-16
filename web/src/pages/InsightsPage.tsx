@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Button, Card, EmptyState, ErrorMessage, Field, PageHeader } from '@/components/ui'
 import { api, ApiError } from '@/lib/api'
-import { dayLabel, formatRupees, monthRange, todayInIndia } from '@/lib/money'
+import { DailyCard, MonthlyCard } from '@/components/TrendCards'
+import { daysInRange, dayLabel, formatRupees, monthRange, todayInIndia } from '@/lib/money'
 import type { TransactionRow } from './TransactionsPage'
 
 interface CategoryBreakdown {
@@ -27,6 +28,8 @@ interface DateRange {
 }
 
 const ORDER_MESSAGE = 'Pick a start date that is before the end date.'
+const LENGTH_MESSAGE = 'Pick a range of 366 days or fewer.'
+const MAX_RANGE_DAYS = 366
 const LOAD_MESSAGE = "Couldn't load insights. Try again."
 
 /** Why: bars alone would rely on colour, so each bar sits above the same figures as text. */
@@ -180,6 +183,7 @@ export function InsightsPage() {
   /** Why: a start after the end is refused before asking the API, with the same sentence the API uses. */
   const apply = useCallback(() => {
     if (!from || !to || from > to) { setRangeError(ORDER_MESSAGE); return }
+    if (daysInRange(from, to) > MAX_RANGE_DAYS) { setRangeError(LENGTH_MESSAGE); return }
     setRangeError(undefined)
     setRange({ from, to })
   }, [from, to])
@@ -201,5 +205,13 @@ export function InsightsPage() {
       ? <EmptyState title="No spending in this date range." />
       : <Results data={data} range={range} />
   }
-  return <>{header}{form}{rangeError && !data ? null : body}</>
+  return (
+    <>
+      {header}{form}{rangeError && !data ? null : body}
+      <div className="mt-4 space-y-4">
+        <MonthlyCard />
+        <DailyCard from={range.from} to={range.to} today={todayInIndia()} />
+      </div>
+    </>
+  )
 }

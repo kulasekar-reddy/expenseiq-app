@@ -1,7 +1,7 @@
 // Insights: the one place that adds up a person's money (R6-R10). Knows nothing about HTTP.
 import { read, save } from '../cache.ts'
 import { today } from '../clock.ts'
-import { resolveRange, type DateRange } from './range.ts'
+import { daysInRange, resolveDailyRange, resolveRange, type DateRange } from './range.ts'
 import { listTransactions, type TransactionView } from '../transactions/service.ts'
 
 const RECENT_COUNT = 5
@@ -109,4 +109,57 @@ export async function categoryBreakdown(ownerId: string, from?: string, to?: str
   const totalPaise = sumPaise(expenses)
   const items = spendingByCategory(expenses).map((item) => ({ ...item, count: counts.get(item.categoryId) ?? 0 }))
   return { ...range, totalPaise, categories: withFigures(items, totalPaise) }
+}
+
+const MONTHS_SHOWN = 6
+const MILLISECONDS_PER_DAY = 86_400_000
+
+export interface MonthSpending {
+  month: string
+  amountPaise: number
+}
+
+export interface DaySpending {
+  date: string
+  amountPaise: number
+}
+
+/** The last six calendar months ending with the given month (YYYY-MM), oldest first. */
+function lastMonths(currentMonth: string): string[] {
+  const [year = 0, month = 1] = currentMonth.split('-').map(Number)
+  return Array.from({ length: MONTHS_SHOWN }, (_, index) => {
+    const moved = new Date(Date.UTC(year, month - 1 - (MONTHS_SHOWN - 1 - index), 1))
+    return moved.toISOString().slice(0, 7)
+  })
+}
+
+/**
+ * Expense spending for each of the last six months including this one, oldest first, with zero for
+ * quiet months. Worked out from stored rows on every call, so changes show at once.
+ */
+export async function monthlySpending(ownerId: string): Promise<MonthSpending[]> {
+  const months = lastMonths(today().slice(0, 7))
+  const from = `${months[0]}-01`
+  const to = `${months[MONTHS_SHOWN - 1]}-31`
+  const expenses = await listTransactions(ownerId, { type: 'expense', from, to })
+  return months.map((month) => ({
+    month,
+    amountPaise: sumPaise(expenses.filter((row) => row.date.startsWith(month))),
+  }))
+}
+
+/** Every day from the start to the end of the range, as YYYY-MM-DD texts. */
+function daysOf(range: DateRange): string[] {
+  const start = Date.parse(`${range.from}T00:00:00Z`)
+  return Array.from({ length: daysInRange(range) }, (_, index) =>
+    new Date(start + index * MILLISECONDS_PER_DAY).toISOString().slice(0, 10))
+}
+
+/** Expense spending for each day in the range (zero when nothing was spent). Refuses ranges over 366 days. */
+export async function dailySpending(ownerId: string, from?: string, to?: string): Promise<DaySpending[]> {
+  const range = resolveDailyRange(from, to)
+  const expenses = await listTransactions(ownerId, { type: 'expense', ...range })
+  const totals = new Map<string, number>()
+  for (const row of expenses) totals.set(row.date, (totals.get(row.date) ?? 0) + row.amountPaise)
+  return daysOf(range).map((date) => ({ date, amountPaise: totals.get(date) ?? 0 }))
 }

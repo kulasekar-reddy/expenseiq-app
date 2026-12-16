@@ -15,6 +15,16 @@ function isRealDay(day: string): boolean {
   return /^\d{4}-\d{2}-\d{2}$/.test(day) && !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === day
 }
 
+export const RANGE_LENGTH_MESSAGE = 'Pick a range of 366 days or fewer.'
+export const MAX_RANGE_DAYS = 366
+const MILLISECONDS_PER_DAY = 86_400_000
+
+/** Why: the daily view and the chart size grow with the range, so one place counts days and enforces the limit. */
+export function daysInRange(range: DateRange): number {
+  const span = Date.parse(`${range.to}T00:00:00Z`) - Date.parse(`${range.from}T00:00:00Z`)
+  return Math.round(span / MILLISECONDS_PER_DAY) + 1
+}
+
 /** Why: Insights opens on the current month, first day to last day, so a missing range means exactly that. */
 export function currentMonthRange(): DateRange {
   const month = today().slice(0, 7)
@@ -30,5 +40,12 @@ export function resolveRange(from: string | undefined, to: string | undefined): 
   if (!isRealDay(range.from)) throw new HttpError(400, RANGE_DATE_MESSAGE, 'from')
   if (!isRealDay(range.to)) throw new HttpError(400, RANGE_DATE_MESSAGE, 'to')
   if (range.from > range.to) throw new HttpError(400, RANGE_ORDER_MESSAGE, 'from')
+  return range
+}
+
+/** Why: the daily trend refuses a range over 366 days with a clear sentence, as a 400. */
+export function resolveDailyRange(from: string | undefined, to: string | undefined): DateRange {
+  const range = resolveRange(from, to)
+  if (daysInRange(range) > MAX_RANGE_DAYS) throw new HttpError(400, RANGE_LENGTH_MESSAGE, 'to')
   return range
 }

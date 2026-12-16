@@ -16,6 +16,18 @@ export function addDays(day: string, offset: number): string {
   return date.toISOString().slice(0, 10)
 }
 
+/** How many days a range covers, counting both its first and its last day. */
+export function daysInRange(from: string, to: string): number {
+  const span = Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)
+  return Math.round(span / 86_400_000) + 1
+}
+
+/** Why: the trend charts label a month as "Jul 2026" and never rely on a raw YYYY-MM text. */
+export function monthLabel(month: string): string {
+  return new Intl.DateTimeFormat('en-IN', { timeZone: 'UTC', month: 'long', year: 'numeric' })
+    .format(new Date(`${month}-01T00:00:00Z`))
+}
+
 /** First and last day of the month that contains the given day, as YYYY-MM-DD texts. */
 export function monthRange(day: string): { from: string; to: string } {
   const [year = 0, month = 1] = day.split('-').map(Number)

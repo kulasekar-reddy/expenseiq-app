@@ -23,6 +23,8 @@ const FOOD_ROWS = [50_000, 30_000].map((amountPaise, index) => ({
   categoryColor: '#C2410C', categoryIcon: 'utensils', date: '2026-12-10', note: `meal ${index}`,
 }))
 
+const CATEGORY_TABLE = { name: 'Spending by category for the selected dates' }
+
 let urls: string[]
 let breakdownAnswer: (url: string) => Promise<Response>
 
@@ -54,7 +56,7 @@ test('is reachable from the navigation', async () => {
 test('shows Loading insights… first, then opens on the current month', async () => {
   openInsights()
   expect(await screen.findByText('Loading insights…')).toBeInTheDocument()
-  await screen.findByRole('table')
+  await screen.findByRole('table', CATEGORY_TABLE)
   expect(screen.getByLabelText('Start date')).toHaveValue('2026-12-01')
   expect(screen.getByLabelText('End date')).toHaveValue('2026-12-31')
   expect(urls).toContain('/api/insights/categories?from=2026-12-01&to=2026-12-31')
@@ -74,7 +76,7 @@ test('shows total, share, count and average as bars and as a table', async () =>
 
 test('applies a typed range', async () => {
   openInsights()
-  await screen.findByRole('table')
+  await screen.findByRole('table', CATEGORY_TABLE)
   const start = screen.getByLabelText('Start date')
   const end = screen.getByLabelText('End date')
   await userEvent.clear(start)
@@ -96,7 +98,7 @@ test('lists the transactions behind a clicked category below the table', async (
 
 test('refuses a start date after the end date', async () => {
   openInsights()
-  await screen.findByRole('table')
+  await screen.findByRole('table', CATEGORY_TABLE)
   const start = screen.getByLabelText('Start date')
   const end = screen.getByLabelText('End date')
   await userEvent.clear(start)
@@ -120,5 +122,5 @@ test('says so when insights cannot be loaded, and Try again loads them', async (
   expect(await screen.findByText("Couldn't load insights. Try again.")).toBeInTheDocument()
   breakdownAnswer = async () => json(200, BREAKDOWN)
   await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
-  expect(await screen.findByRole('table')).toBeInTheDocument()
+  expect(await screen.findByRole('table', CATEGORY_TABLE)).toBeInTheDocument()
 })
