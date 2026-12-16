@@ -3,7 +3,10 @@ import { useSession } from '@/lib/session'
 import { Button } from './ui'
 
 // One entry per page a person can open from anywhere.
-const links = [{ to: '/', label: 'Home' }]
+const links = [
+  { to: '/', label: 'Home' },
+  { to: '/categories', label: 'Categories' },
+]
 
 export function Layout() {
   const { signOut } = useSession()
